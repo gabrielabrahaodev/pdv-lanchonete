@@ -20,40 +20,17 @@ function aplicar(tema: Tema) {
 /** Tema por usuário: aplica cache local instantâneo, confirma com o backend e grava via PATCH /usuarios/me. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [tema, setTemaState] = useState<Tema>(TEMA_DEFAULT)
-  const { fbUser } = useAuth()
+  const { fbUser, me } = useAuth()
   const uid = fbUser?.uid ?? null
 
   useEffect(() => {
-    let cancelado = false
-    if (!uid) {
-      // deslogado: volta ao padrão até o próximo login aplicar o tema do usuário
-      setTemaState(TEMA_DEFAULT)
-      aplicar(TEMA_DEFAULT)
-      return
-    }
-    async function carregar() {
-      const salvo = localStorage.getItem(storageKey(uid!))
-      if (salvo === 'escuro' || salvo === 'claro') {
-        setTemaState(salvo)
-        aplicar(salvo)
-      }
-      try {
-        const { tema: remoto } = await api<{ tema: string }>('/usuarios/me')
-        const t: Tema = remoto === 'escuro' ? 'escuro' : TEMA_DEFAULT
-        if (!cancelado) {
-          setTemaState(t)
-          aplicar(t)
-          localStorage.setItem(storageKey(uid!), t)
-        }
-      } catch {
-        // sem backend/sem permissão: fica no que há em cache ou default
-      }
-    }
-    carregar()
-    return () => {
-      cancelado = true
-    }
-  }, [uid])
+    const cached = uid && localStorage.getItem(storageKey(uid))
+    const next = me?.perfil ? me.perfil.tema : cached
+    const theme = next === 'escuro' ? 'escuro' : TEMA_DEFAULT
+    setTemaState(theme)
+    aplicar(theme)
+    if (uid && me?.perfil) localStorage.setItem(storageKey(uid), theme)
+  }, [uid, me?.perfil])
 
   const setTema = useCallback((t: Tema) => {
     setTemaState(t)

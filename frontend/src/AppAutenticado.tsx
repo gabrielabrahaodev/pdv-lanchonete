@@ -1,3 +1,4 @@
+import { InterfaceReady, RenderGate } from './components/RenderGate'
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { AuthProvider, useAuth } from './context/AuthContext'
@@ -84,10 +85,13 @@ export default function AppAutenticado() {
   return (
     <AuthProvider>
       <ThemeProvider>
-        <Suspense fallback={<LoadingScreen />}>
-          <AtualizacaoPwa />
-          <RotasAutenticadas />
-        </Suspense>
+        <AtualizacaoPwa />
+        <RenderGate>
+          <Suspense fallback={<LoadingScreen />}>
+            <RotasAutenticadas />
+            <InterfaceReady />
+          </Suspense>
+        </RenderGate>
       </ThemeProvider>
     </AuthProvider>
   )

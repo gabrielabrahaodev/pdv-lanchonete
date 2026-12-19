@@ -1,30 +1,23 @@
 import { AjudaContextual } from '../wiki/componentes/AjudaContextual'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { auth } from '../lib/firebase'
 import { Store } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { Button, Card, Field, Input, LoadingScreen } from '../components/ui'
-import type { AuthMe } from '../types'
 
 export default function SelectRestaurantPage() {
   const { me, logout, loading: authLoading, fbUser } = useAuth()
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['auth-me'],
-    queryFn: () => api<AuthMe>('/auth/me'),
-    enabled: !!fbUser,
-  })
-
-  if (authLoading || (fbUser && isLoading)) return <LoadingScreen />
+  if (authLoading) return <LoadingScreen />
   if (!fbUser) return <Navigate to="/login" replace />
   // Operador da PLATAFORMA não cria estabelecimento próprio
   if (me?.souDono && !me.restaurantId) return <Navigate to="/plataforma" replace />
 
-  const restaurantId = data?.restaurantId ?? me?.restaurantId
+  const restaurantId = me?.restaurantId
 
   return (
     <div className="grid min-h-full place-items-center bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 p-4">
@@ -33,13 +26,13 @@ export default function SelectRestaurantPage() {
           <Store className="h-7 w-7" aria-hidden="true" />
         </div>
         <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">
-          {restaurantId ? (data?.restaurantNome ?? 'Restaurante') : 'Bem-vindo!'}
+          {restaurantId ? (me?.restaurantNome ?? 'Restaurante') : 'Bem-vindo!'}
         </h1>
 
         {restaurantId ? (
           <>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Conectado ao restaurante <span className="font-semibold">{data?.restaurantNome ?? data?.restaurantId}</span>
+              Conectado ao restaurante <span className="font-semibold">{me?.restaurantNome ?? me?.restaurantId}</span>
             </p>
             <a href="/caixa">
               <Button className="mt-6 w-full py-2.5">Ir para o Caixa →</Button>
@@ -73,7 +66,6 @@ const chipCls = (ativo: boolean) =>
 
 function PrimeiroRestauranteForm() {
   const navigate = useNavigate()
-  const qc = useQueryClient()
   const { refreshMe } = useAuth()
   const [params] = useSearchParams()
   // Convite de provisionamento (plano da plataforma) chega via ?t=CODE
@@ -93,7 +85,6 @@ function PrimeiroRestauranteForm() {
       // claims {restaurantId, papel} só valem no próximo token — forçar refresh
       if (auth.currentUser) await auth.currentUser.getIdToken(true)
       await refreshMe()
-      qc.invalidateQueries({ queryKey: ['auth-me'] })
       navigate('/caixa')
     },
     onError: (e) => setErro(e instanceof Error ? e.message : 'Erro ao criar estabelecimento'),
