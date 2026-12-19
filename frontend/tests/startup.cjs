@@ -143,7 +143,21 @@ async function run() {
       assert.equal(calls.firebase + calls.health + calls.profile, 0)
       await page.close()
     }
-    console.log('PASS QR sem sessão ou sondagem')
+    {
+      const { page, calls } = await scenario({ health: ['pending'] })
+      await page.getByText('Sem sessão ativa').waitFor()
+      const cancelled = page.waitForEvent('requestfailed', req => req.url().includes('/health?'))
+      await page.evaluate(() => {
+        history.pushState({}, '', '/m/r/mesa')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      await cancelled
+      await page.getByText('Café', { exact: true }).first().waitFor()
+      await page.clock.fastForward(190000)
+      assert.equal(calls.health, 1)
+      await page.close()
+    }
+    console.log('PASS QR independente, cancelamento e limpeza na desmontagem')
   } finally {
     await browser.close()
     server.kill()

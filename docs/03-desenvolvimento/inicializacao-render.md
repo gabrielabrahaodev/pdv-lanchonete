@@ -19,3 +19,14 @@ No console do navegador, use performance.getEntriesByType('mark').filter(m => m.
 Em 19/12/2026, com Python 3.12, Uvicorn local, Sentry desligado, sem credencial explícita e sem consulta ao banco, cinco partidas alternadas por versão (base 09422f9). Mediana do lançamento até o primeiro GET /health concluído de 622,3 ms na base e 654,7 ms na branch. Mediana das medianas de dez GETs seguintes por processo de 0,73 e 0,69 ms. Amostra pequena, sem ganho comprovado de partida. Mantidos routers, Admin no lifespan, cliente Firestore sob demanda, pins GCP e comando Render. Não há medição da branch na infraestrutura de produção.
 
 A partir de backend, execute python -m pytest tests -q. Em frontend, use npm ci, npx tsc --noEmit e npm run build. Com Playwright e Chromium instalados como no CI, execute node tests/startup.cjs. O teste usa porta 5173 livre, Firebase e rede simulados, incluindo relógio virtual para o prazo de 180 s. Antes da publicação, testar em homologação com sessão válida, revogada e deslogada, ambos os temas, convite, QR, venda e PWA. Após autorização, integrar pela PR em master, aguardar Render, conferir commit de /health e status de /ready e publicar o Hosting nexocomanda. Reversão via Revert da PR, validar CI e republicar a versão revertida. Sem migração de dados.
+
+## Ensaio controlado no navegador
+
+Em Vite local com Chromium e Playwright, abrir /select-restaurant em contextos novos e medir performance.now() quando o título do restaurante fica visível. Descartar uma navegação de aquecimento do Vite por versão. Usar sessão simulada de 600 ms, perfil com vínculo sem troca de e-mail, 30 ms por resposta e atraso compartilhado de 1.800 ms a partir da primeira chamada ao backend no cenário frio. Três observações por cenário, em ms.
+
+| Cenário | Base 09422f9 | Branch | Mediana antes e depois |
+| --- | --- | --- | --- |
+| Quente | 917, 919, 949 | 930, 949, 923 | 919 → 930 |
+| Frio simulado | 2923, 2932, 2940 | 2440, 2423, 2495 | 2932 → 2440 |
+
+A base chamou /auth/me duas vezes e /usuarios/me uma vez nessa rota. A branch chamou /health e /auth/me uma vez cada. O ensaio isola a sobreposição de espera com a sessão e a eliminação de consultas. Não mede provisionamento do Render, Firestore real nem o tempo para popular o caixa. A sessão deslogada, que antes podia mostrar o login sem a API, agora aguarda o servidor.
