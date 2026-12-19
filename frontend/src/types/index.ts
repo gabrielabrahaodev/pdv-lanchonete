@@ -25,6 +25,7 @@ export interface Convite {
 }
 
 export interface AppUser {
+  tema?: string
   id: string
   nome: string
   papel: string

@@ -23,7 +23,8 @@ def _patch_firestore(monkeypatch, behavior):
 
     if behavior == "ok":
         class _Ping:
-            def get(self):
+            def get(self, *, timeout, retry):
+                assert timeout == 1.5 and retry is None
                 class _S:
                     exists = False
 
@@ -92,3 +93,44 @@ def test_health_informa_commit_sem_consultar_firestore(client, monkeypatch):
     assert client.get('/health').json()['commit'] == 'a'*40
     monkeypatch.delenv('RENDER_GIT_COMMIT')
     assert client.get('/health').json()['commit'] is None
+
+
+def test_health_cors_isolado(client):
+    from app.core.config import settings
+
+    origin = "https://nexocomanda.web.app"
+    response = client.get("/health", headers={"Origin": origin})
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["access-control-allow-origin"] == origin
+    if origin not in settings.cors_origin_list:
+        assert "access-control-allow-origin" not in client.get("/api/auth/me", headers={"Origin": origin}).headers
+    assert "access-control-allow-origin" not in client.get("/health", headers={"Origin": origin + ".invalid"}).headers
+
+
+def test_ready_lento_sem_fila(client, monkeypatch):
+    from threading import Event
+    from time import monotonic
+    import app.main as main
+
+    release, started = Event(), Event()
+    calls = []
+
+    def lento():
+        calls.append(1)
+        started.set()
+        release.wait(4)
+
+    monkeypatch.setattr(main, "_ping", lento)
+    try:
+        start = monotonic()
+        assert client.get("/ready").status_code == 503
+        assert started.is_set() and 1.4 <= monotonic() - start < 2.5
+        for _ in range(4):
+            assert client.get("/ready").status_code == 503
+        assert calls == [1]
+        assert client.get("/health").status_code == 200
+    finally:
+        release.set()
+        main._ping_pool.submit(lambda: None).result(timeout=2)
+    monkeypatch.setattr(main, "_ping", lambda: None)
+    assert client.get("/ready").status_code == 200

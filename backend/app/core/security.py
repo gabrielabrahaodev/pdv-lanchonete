@@ -1,9 +1,9 @@
 """Segurança: verificação de ID token do Firebase Auth e guards por papel."""
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import Depends, Header, HTTPException, status
-from firebase_admin import auth as fb_auth
+from firebase_admin import auth as fb_auth, exceptions as fb_errors
 
 logger = logging.getLogger(__name__)
 
@@ -15,6 +15,7 @@ class CurrentAuth:
     restaurant_id: str | None
     papel: str | None
     nome: str | None = None
+    perfil: dict | None = field(default=None, repr=False, compare=False)
 
 
 def get_current_auth(authorization: str = Header(default="")) -> CurrentAuth:
@@ -23,12 +24,18 @@ def get_current_auth(authorization: str = Header(default="")) -> CurrentAuth:
     token = authorization.removeprefix("Bearer ").strip()
     try:
         decoded = fb_auth.verify_id_token(token, check_revoked=True)
+    except (fb_auth.CertificateFetchError, fb_errors.UnavailableError,
+            fb_errors.DeadlineExceededError, fb_errors.InternalError,
+            fb_errors.ResourceExhaustedError, TimeoutError, ConnectionError) as exc:
+        logger.warning("Firebase Auth temporariamente indisponível")
+        raise HTTPException(503, "Serviço de autenticação indisponível") from exc
     except Exception as exc:  # noqa: BLE001
-        logger.exception("Falha ao verificar ID token: %s", exc)
+        logger.warning("Falha na verificação do ID token")
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token inválido ou expirado") from exc
     email = decoded.get("email") or (decoded.get("firebase", {}).get("sign_in_attributes", {}).get("email"))
     rid = decoded.get("restaurantId")
     papel = decoded.get("papel")
+    membro = None
     if rid:
         from app.services.base import get_item
 
@@ -37,6 +44,7 @@ def get_current_auth(authorization: str = Header(default="")) -> CurrentAuth:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Usuário inativo ou sem vínculo com o restaurante")
         papel = membro.get("papel")
     return CurrentAuth(
+        perfil=membro,
         uid=decoded["uid"],
         email=email,
         restaurant_id=decoded.get("restaurantId"),

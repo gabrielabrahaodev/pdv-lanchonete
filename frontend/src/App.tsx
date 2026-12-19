@@ -1,3 +1,4 @@
+import { StartupContext, useStartup } from './lib/startup'
 import { lazy, Suspense, useLayoutEffect } from 'react'
 import { Route, Routes, useMatch } from 'react-router-dom'
 import { LoadingScreen } from './components/ui'
@@ -8,6 +9,13 @@ import { ativarTemaEscuroPublico } from './lib/temaPublico'
 // enquanto um cliente consulta o QR Code.
 const CardapioPage = lazy(() => import('./pages/cardapio/CardapioPage'))
 const AppAutenticado = lazy(() => import('./AppAutenticado'))
+
+function PrivateStartup() {
+  const startup = useStartup()
+  return <StartupContext.Provider value={startup}>
+    <Suspense fallback={<LoadingScreen />}><AppAutenticado /></Suspense>
+  </StartupContext.Provider>
+}
 
 export default function App() {
   const estaNoCardapio = Boolean(useMatch('/m/:restaurantId/:mesaId'))
@@ -24,7 +32,7 @@ export default function App() {
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route path="/m/:restaurantId/:mesaId" element={<CardapioPage />} />
-        <Route path="/*" element={<AppAutenticado />} />
+        <Route path="/*" element={<PrivateStartup />} />
       </Routes>
     </Suspense>
   )

@@ -45,6 +45,10 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/wiki-browser" --no-audit --no-fund playwright@1.51.1
           node "$RUNNER_TEMP/wiki-browser/node_modules/playwright/cli.js" install --with-deps chromium --only-shell
+      - name: Inicialização - Render e Firebase simulados
+        run: node tests/startup.cjs
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/wiki-browser/node_modules/playwright
       - name: Wiki - rotas, ajuda, mobile e preservacao de formularios
         run: npm run test:wiki:ui
         env:

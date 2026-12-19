@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from app.core.firebase import get_db
 from app.core.security import CurrentAuth
-from app.services.base import config_doc, get_item, restaurant_doc
+from app.services.base import config_doc, restaurant_doc
 
 
 def _sou_dono(uid: str) -> bool:
@@ -25,7 +25,7 @@ def me(auth: CurrentAuth) -> dict:
             cfg_snap = config_doc(restaurant_id).get()
             if cfg_snap.exists:
                 configuracoes = cfg_snap.to_dict()
-    perfil = get_item(restaurant_id, "usuarios", auth.uid) if restaurant_id else None
+    perfil = auth.perfil if restaurant_id else None
     return {
         "uid": auth.uid,
         "email": auth.email,
